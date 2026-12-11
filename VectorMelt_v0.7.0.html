@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%2228.15%2041.17%20454.67%20454.67%22%3E%3Cpath%20fill%3D%22%234fb3ff%22%20d%3D%22M427.13%20132.12C415.79%20132.83%20405.92%20139.41%20399.65%20148.63C396.61%20153.11%20394.87%20158.63%20393.73%20163.88C392.35%20170.24%20392.16%20177.2%20394.43%20183.38C398.6%20194.74%20411.54%20200.89%20422.63%20203.23C426.04%20203.95%20429.65%20204.23%20433.13%20203.87C453.16%20201.78%20467.72%20184.61%20465.82%20164.38C465.43%20160.18%20464.21%20156.04%20462.38%20152.25C460.37%20148.09%20457.52%20144.4%20454.13%20141.28C450.75%20138.18%20446.68%20135.76%20442.38%20134.2C437.45%20132.42%20432.34%20131.79%20427.13%20132.12ZM314.13%20164.12C293.9%20165.38%20275.87%20176.65%20265.06%20193.63C260.16%20201.32%20255.78%20209.33%20251.07%20217.13C248.66%20221.11%20244.93%20225.07%20240.13%20225.75C235.54%20226.4%20230.93%20224.47%20226.84%20222.63C218.35%20218.79%20210.45%20213.61%20202.38%20208.99C186.79%20200.09%20169.52%20195.57%20151.63%20195.01C143.34%20194.75%20134.95%20195.79%20126.88%20197.58C80.32%20207.9%2046.52%20249.34%2045.04%20296.88C44.41%20317.15%2049.93%20336.87%2060.13%20354.3C62.62%20358.56%2065.61%20362.46%2068.63%20366.36C74.22%20373.6%2081.38%20380.15%2088.88%20385.37C103.94%20395.85%20121.27%20402.77%20139.63%20404.49C172.76%20407.6%20203.31%20395.73%20226.38%20372.05C231.52%20366.76%20236.15%20360.66%20239.88%20354.3C244.39%20346.59%20248.18%20338.48%20250.66%20329.88C252.94%20321.98%20254.36%20313.87%20256.22%20305.88C257.5%20300.4%20258.74%20294.7%20261.25%20289.63C262.33%20287.45%20263.79%20284.71%20265.92%20283.38C266.96%20282.72%20267.94%20282.04%20269.13%20281.65C274.09%20279.99%20279.92%20281.26%20284.88%20282.41C292.93%20284.29%20300.98%20285.94%20309.13%20287.37C313.07%20288.06%20317.14%20288.04%20321.13%20287.91C340.55%20287.31%20359.17%20276.25%20369.77%20260.13C377.94%20247.69%20380.74%20233.1%20380.18%20218.38C379.89%20211.01%20379.17%20203.31%20375.79%20196.63C372.19%20189.52%20366.22%20184.49%20360.11%20179.63C347.08%20169.26%20330.88%20163.07%20314.13%20164.12Z%22/%3E%3C/svg%3E">
-<title>VectorMelt v0.6.6</title>
+<title>VectorMelt v0.7.0</title>
 <!--
   VectorMelt (formerly Vector SDF)
   Blend black and white images and primitive shapes as signed distance fields
@@ -12,6 +12,10 @@
   export the result as clean SVG paths.
 
   CHANGELOG
+  0.7.0  Paste (Ctrl+V) images, SVG markup or text. Crop to shape (Document). Corner fillet / Corner
+         round per layer (rolling ball on the layer alone) plus Fillet brush to paint where it
+         applies. Edit islands on image / SVG / text layers: click to select (Ctrl adds), Delete
+         removes, Shift + drag duplicates the islands as a new layer.
   0.6.6  Profile fillets only touch the junction: a layer's own notches (and the ones of the layers
          below) are no longer filled when they sit near the junction. Per layer "Self affect"
          brings the old behaviour back. Step cache: the exact pipeline keeps the combined field
@@ -280,7 +284,7 @@ kbd{background:#2a2d33;border:1px solid #3a3e45;border-radius:3px;padding:0 4px;
 
 <script>
 'use strict';
-const APP_VERSION = '0.6.6';
+const APP_VERSION = '0.7.0';
 const APP_NAME = 'VectorMelt';
 const LEGACY_APP_NAMES = ['VectorSDF'];
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
@@ -1141,7 +1145,36 @@ function buildTextProps(box, L, add) {
 const scratch = document.createElement('canvas');
 const sctx = scratch.getContext('2d', { willReadFrequently: true });
 
-function imageKey(L) { return [L.type === 'text' ? textKey(L) : L.asset, L.res, L.mode, L.invert, L.autoThr, L.thr, L.smooth, L.blur, L.level].join('|'); }
+function imageKey(L) { return [L.type === 'text' ? textKey(L) : L.asset, L.res, L.mode, L.invert, L.autoThr, L.thr, L.smooth, L.blur, L.level,
+  JSON.stringify(L.islandsOff || []), JSON.stringify(L.islandsKeep || [])].join('|'); }
+
+// Islands = 8-connected blobs of the thresholded raster. Labels are 1..n, 0 = background.
+function labelIslands(ink, W, H, thr) {
+  const lab = new Int32Array(W * H), stack = new Int32Array(W * H), first = [0];
+  let n = 0;
+  for (let s0 = 0; s0 < W * H; s0++) {
+    if (lab[s0] || ink[s0] < thr) continue;
+    n++; first.push(s0); lab[s0] = n; let sp = 0; stack[sp++] = s0;
+    while (sp) {
+      const i = stack[--sp], x = i % W, y = (i - x) / W;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+        const j = yy * W + xx; if (!lab[j] && ink[j] >= thr) { lab[j] = n; stack[sp++] = j; }
+      }
+    }
+  }
+  return { lab, n, first };
+}
+// Island seeds are stored normalized to the source image (u, v in 0..1), so they survive Resolution changes.
+function islandAt(c, u, v) {
+  const x0 = Math.round(c.P + u * c.w - 0.5), y0 = Math.round(c.P + v * c.h - 0.5);
+  for (let r = 0; r <= 4; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    const x = x0 + dx, y = y0 + dy; if (x < 0 || y < 0 || x >= c.W || y >= c.H) continue;
+    const l = c.labels0[y * c.W + x]; if (l) return l;
+  }
+  return 0;
+}
+function islandSeed(c, l) { const i = c.first[l], x = i % c.W, y = (i - x) / c.W; return [+((x + 0.5 - c.P) / c.w).toFixed(6), +((y + 0.5 - c.P) / c.h).toFixed(6)]; }
 
 function processImage(L) {
   const a = rasterSource(L); if (!a) return null;
@@ -1171,6 +1204,28 @@ function processImage(L) {
     inner[y * w + x] = v;
     ink[(y + P) * W + x + P] = v;
   }
+  // islands: label the source, then drop the removed ones (or everything but the kept ones)
+  const thrI = L.mode === 'blur' ? L.level : (L.autoThr ? otsu(inner) : L.thr);
+  const isl = labelIslands(ink, W, H, thrI);
+  const cIsl = { W, H, P, w, h, labels0: isl.lab, first: isl.first };
+  const drop = new Uint8Array(isl.n + 1);
+  const keep = (L.islandsKeep || []).map(([u, v]) => islandAt(cIsl, u, v)).filter(Boolean);
+  if (keep.length) { drop.fill(1); drop[0] = 0; for (const l of keep) drop[l] = 0; }
+  for (const [u, v] of L.islandsOff || []) { const l = islandAt(cIsl, u, v); if (l) drop[l] = 1; }
+  const labels = isl.lab.slice();
+  if (drop.some(Boolean)) {
+    for (let i = 0; i < ink.length; i++) if (drop[labels[i]]) { ink[i] = 0; labels[i] = 0; }
+    // anti-aliased rim pixels (below the threshold) that only touch a dropped island go too
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x; if (isl.lab[i] || ink[i] <= 0) continue;
+      let dropped = false, kept = false;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+        const l = isl.lab[yy * W + xx]; if (!l) continue; if (drop[l]) dropped = true; else kept = true;
+      }
+      if (dropped && !kept) ink[i] = 0;
+    }
+  }
   let data;
   if (L.mode === 'blur') {
     const sig = Math.max(0.5, L.blur * sc);
@@ -1179,7 +1234,7 @@ function processImage(L) {
     const k = 2 * sig;
     for (let i = 0; i < data.length; i++) data[i] = (L.level - ink[i]) * k;
   } else {
-    const thr = L.autoThr ? otsu(inner) : L.thr;
+    const thr = thrI;
     L._otsu = L.autoThr ? thr : L._otsu;
     const fo = new Float64Array(W * H), fi = new Float64Array(W * H);
     for (let i = 0; i < ink.length; i++) { const inside = ink[i] >= thr; fo[i] = inside ? 0 : INF; fi[i] = inside ? INF : 0; }
@@ -1199,7 +1254,7 @@ function processImage(L) {
   }
   if (old && old.tex) gl.deleteTexture(old.tex);
   const tex = makeTex(gl.R32F, W, H, gl.RED, gl.FLOAT, data, gl.NEAREST);
-  const c = { key, W, H, sc, data, tex, ms: performance.now() - t0, serial: ++imgSerial };
+  const c = { key, W, H, sc, data, tex, ms: performance.now() - t0, serial: ++imgSerial, P, w, h, labels0: isl.lab, labels, first: isl.first, nIslands: isl.n };
   imgCache.set(L.id, c);
   return c;
 }
@@ -1580,8 +1635,9 @@ function drawOverlay() {
       ov.strokeRect(ax, ay, a.w * r.scale * view.s, a.h * r.scale * view.s); ov.setLineDash([]);
     }
   }
+  drawToolOverlay();
   // gizmo
-  const sel = selectedLayers();
+  const sel = toolMode ? [] : selectedLayers();
   if (sel.length > 1) {
     ov.lineWidth = 1 * dpr;
     for (const S of sel) {
@@ -1911,7 +1967,30 @@ function setInteracting(v) {
 window.addEventListener('pointerup', () => setInteracting(false), true);
 window.addEventListener('pointercancel', () => setInteracting(false), true);
 window.addEventListener('blur', () => setInteracting(false));
-function cpuActive() { if (fastNow()) return false; return shapeProcActive() || visibleLayers().some(v => exactLayer(v.L)); }
+function cpuActive() { if (fastNow()) return false; return shapeProcActive() || visibleLayers().some(v => exactLayer(v.L) || cornerActive(v.L)); }
+// Corner fillet of a single layer (no other shape needed): rolling ball closing (inner fillet) and
+// opening (outer round) of the layer's own field. With Fillet brush strokes it only applies where painted.
+function cornerActive(L) { return (L.cornerFillet || 0) > 0 || (L.cornerRound || 0) > 0; }
+function cornerShape(g, W, H, L, q) {
+  const rf = (L.cornerFillet || 0) * q, rr = (L.cornerRound || 0) * q, N = W * H;
+  let D = redistance(g, W, H);
+  if (rf > 0) { D = redistance(D.map(v => v - rf), W, H); for (let i = 0; i < N; i++) D[i] += rf; }
+  if (rr > 0) { D = redistance(D.map(v => v + rr), W, H); for (let i = 0; i < N; i++) D[i] -= rr; }
+  const st = L.brush || [];
+  if (!st.length) return D;
+  // brush mask: soft discs (layer local units, follow the layer transform)
+  const m = new Float32Array(N), th = (L.rot || 0) * Math.PI / 180, c = Math.cos(th), s = Math.sin(th);
+  for (const [lx, ly, lr] of st) {
+    const X = (L.x + (c * lx - s * ly) * L.scale) * q, Y = (L.y + (s * lx + c * ly) * L.scale) * q, R = lr * L.scale * q;
+    const x0 = Math.max(0, Math.floor(X - R)), x1 = Math.min(W - 1, Math.ceil(X + R)), y0 = Math.max(0, Math.floor(Y - R)), y1 = Math.min(H - 1, Math.ceil(Y + R));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const d = Math.hypot(x + 0.5 - X, y + 0.5 - Y) / R; if (d >= 1) continue;
+      const w = d < 0.6 ? 1 : 1 - (d - 0.6) / 0.4, i = y * W + x; if (w > m[i]) m[i] = w * w * (3 - 2 * w);
+    }
+  }
+  for (let i = 0; i < N; i++) if (m[i] < 1) D[i] = g[i] * (1 - m[i]) + D[i] * m[i];
+  return D;
+}
 function renderLayerField(v, q) {
   const iso = state.doc.iso;
   visOverride = [{ L: Object.assign({}, v.L, { op: 'union', k: 0, contact: 0 }), tex: v.tex >= 0 ? 0 : -1 }];
@@ -2055,9 +2134,10 @@ function cpuField(q, wantCircles) {
     }
     const F = renderLayerField(v, q);
     W = F.W; H = F.H; qq = F.q;
+    const G = cornerActive(v.L) ? cornerShape(F.g, W, H, v.L, qq) : F.g;
     const mine = [];
-    if (!A) { A = new Float32Array(W * H); if (v.L.op === 'union') A.set(F.g); else A.fill(1e5); }
-    else A = combineLayer(A, F.g, W, H, v.L, (v.L.k || 0) * qq, qq, mine);
+    if (!A) { A = new Float32Array(W * H); if (v.L.op === 'union') A.set(G); else A.fill(1e5); }
+    else A = combineLayer(A, G, W, H, v.L, (v.L.k || 0) * qq, qq, mine);
     circles.push(...mine);
     next.set(key, { A, W, H, q: qq, circles: mine });
   }
@@ -2387,7 +2467,100 @@ function selectedLayers() {
   if (!out.length) { const L = selectedLayer(); if (L) out.push(L); }
   return out;
 }
+// Canvas tools on the selected layer: 'islands' (select / remove / duplicate raster islands) and
+// 'brush' (paint where the corner fillet applies). null = normal transform tools.
+let toolMode = null, brushR = 30, islandOvKey = '', islandOvCanvas = null;
+function setTool(kind, L) {
+  toolMode = kind && L ? { kind, id: L.id, sel: new Set(), hover: 0 } : null;
+  if (toolMode && kind === 'islands') processImage(L);
+  setStatus(!toolMode ? 'Back to the transform tools.' : kind === 'islands'
+    ? 'Edit islands: click an island (Ctrl + click adds / removes), Delete removes, Shift + drag duplicates as a new layer, Esc exits.'
+    : 'Fillet brush: paint where the corner fillet applies, Ctrl or Alt erases, [ ] size, Esc exits.');
+  buildProps(); requestRender();
+}
+function toolLayer() { return toolMode ? state.layers.find(l => l.id === toolMode.id) || null : null; }
+function docToLocal(L, X, Y) {
+  const th = (L.rot || 0) * Math.PI / 180, c = Math.cos(th), s = Math.sin(th), dx = X - L.x, dy = Y - L.y;
+  return [(c * dx + s * dy) / L.scale, (-s * dx + c * dy) / L.scale];
+}
+function islandUnder(L, X, Y) {
+  const c = imgCache.get(L.id); if (!c || !c.labels) return 0;
+  const sc = layerUniforms(L).P[0], th = (L.rot || 0) * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), dx = X - L.x, dy = Y - L.y;
+  const tx = (cs * dx + sn * dy) / sc + c.W / 2, ty = (-sn * dx + cs * dy) / sc + c.H / 2;
+  for (let r = 0; r <= 3; r++) for (let oy = -r; oy <= r; oy++) for (let ox = -r; ox <= r; ox++) {
+    const x = Math.floor(tx) + ox, y = Math.floor(ty) + oy; if (x < 0 || y < 0 || x >= c.W || y >= c.H) continue;
+    const l = c.labels[y * c.W + x]; if (l) return l;
+  }
+  return 0;
+}
+function islandSeeds(L, labels) { const c = imgCache.get(L.id); return [...labels].map(l => islandSeed(c, l)); }
+function removeSelectedIslands() {
+  const L = toolLayer(); if (!L || !toolMode.sel.size) return;
+  L.islandsOff = [...(L.islandsOff || []), ...islandSeeds(L, toolMode.sel)];
+  const n = toolMode.sel.size; toolMode.sel.clear();
+  onLayerEdit(L, true); processImage(L); buildProps(); commit(); setStatus(`Removed ${n} island${n > 1 ? 's' : ''}. Restore them from the layer panel or Ctrl+Z.`);
+}
+function duplicateSelectedIslands(dx = 20, dy = 20) {
+  const L = toolLayer(); if (!L || !toolMode.sel.size) return null;
+  const c = JSON.parse(JSON.stringify(L)); c.id = uid(); c.name = L.name + ' islands';
+  c.islandsKeep = islandSeeds(L, toolMode.sel); c.islandsOff = []; c.x += dx; c.y += dy;
+  const i = state.layers.indexOf(L); state.layers.splice(i + 1, 0, c);
+  toolMode = null; multiSel.clear(); multiSel.add(c.id); state.selected = c.id;
+  processImage(c); layersChanged();
+  return c;
+}
+function drawToolOverlay() {
+  const L = toolLayer(); if (!L) return;
+  if (toolMode.kind === 'islands') {
+    const c = imgCache.get(L.id); if (!c || !c.labels) return;
+    const key = c.serial + '|' + [...toolMode.sel].join(',') + '|' + toolMode.hover;
+    if (key !== islandOvKey) {
+      islandOvKey = key;
+      islandOvCanvas = islandOvCanvas || document.createElement('canvas');
+      islandOvCanvas.width = c.W; islandOvCanvas.height = c.H;
+      const x2 = islandOvCanvas.getContext('2d'), im = x2.createImageData(c.W, c.H), d = im.data;
+      for (let i = 0; i < c.labels.length; i++) {
+        const l = c.labels[i]; if (!l) continue;
+        const o = i * 4;
+        if (toolMode.sel.has(l)) { d[o] = 255; d[o + 1] = 50; d[o + 2] = 50; d[o + 3] = 170; }
+        else if (l === toolMode.hover) { d[o] = 255; d[o + 1] = 140; d[o + 2] = 140; d[o + 3] = 90; }
+        else { d[o] = 120; d[o + 1] = 200; d[o + 2] = 255; d[o + 3] = 28; }
+      }
+      x2.putImageData(im, 0, 0);
+    }
+    const sc = layerUniforms(L).P[0] * view.s, th = (L.rot || 0) * Math.PI / 180;
+    const a = sc * Math.cos(th), b = sc * Math.sin(th), [ox, oy] = docToScreen(L.x, L.y);
+    ov.save(); ov.imageSmoothingEnabled = false;
+    ov.setTransform(a, b, -b, a, ox - (a * c.W / 2 - b * c.H / 2), oy - (b * c.W / 2 + a * c.H / 2));
+    ov.drawImage(islandOvCanvas, 0, 0); ov.restore();
+  } else {
+    const th = (L.rot || 0) * Math.PI / 180, c = Math.cos(th), s = Math.sin(th);
+    ov.save(); ov.fillStyle = 'rgba(255,80,200,0.22)';
+    ov.beginPath();
+    for (const [lx, ly, lr] of L.brush || []) {
+      const [sx, sy] = docToScreen(L.x + (c * lx - s * ly) * L.scale, L.y + (s * lx + c * ly) * L.scale);
+      const R = lr * L.scale * view.s; ov.moveTo(sx + R, sy); ov.arc(sx, sy, R, 0, Math.PI * 2);
+    }
+    ov.fill();
+    if (toolMode.cursor) {
+      const [sx, sy] = docToScreen(toolMode.cursor[0], toolMode.cursor[1]);
+      ov.strokeStyle = toolMode.erase ? '#ff6b6b' : '#ff7ad9'; ov.lineWidth = 1.5 * dpr; ov.setLineDash(toolMode.erase ? [4 * dpr, 3 * dpr] : []);
+      ov.beginPath(); ov.arc(sx, sy, brushR * view.s, 0, Math.PI * 2); ov.stroke();
+    }
+    ov.restore();
+  }
+}
+function brushDab(L, X, Y, erase) {
+  const [lx, ly] = docToLocal(L, X, Y), lr = brushR / L.scale;
+  L.brush = L.brush || [];
+  if (erase) { const n = L.brush.length; L.brush = L.brush.filter(([x, y]) => Math.hypot(x - lx, y - ly) > lr); return n !== L.brush.length; }
+  const last = L.brush[L.brush.length - 1];
+  if (last && Math.hypot(last[0] - lx, last[1] - ly) < lr * 0.35 && Math.abs(last[2] - lr) < 1e-6) return false;   // spacing
+  L.brush.push([+lx.toFixed(2), +ly.toFixed(2), +lr.toFixed(2)]);
+  return true;
+}
 function select(id, mode = 'replace') {
+  if (toolMode && id !== toolMode.id) toolMode = null;
   if (mode === 'toggle' && id && id !== '__ref') {
     if (multiSel.has(id)) { multiSel.delete(id); id = [...multiSel].pop() || null; }
     else { if (state.selected && state.selected !== '__ref' && !multiSel.size) multiSel.add(state.selected); multiSel.add(id); }
@@ -2433,6 +2606,25 @@ function buildProps() {
     'Off: the fillet only touches the junction with the layers below, this layer\'s own notches (and theirs) stay as they are. On: the rolling ball also fills them when they are near the junction'));
   add(sliderRow('Contact only', () => L.contact || 0, v => L.contact = v, { min: 0, max: 1, step: 0.01, onInput: () => onLayerEdit(L), tip: 'Less blend where surfaces face each other: no bridging between nearby shapes, blends only where they touch' }));
   add(sliderRow('Grow / shrink', () => L.grow, v => L.grow = v, { min: -Math.round(m * 0.1), max: Math.round(m * 0.1), step: 0.5, onInput: () => onLayerEdit(L), tip: 'Offset the surface (doc px)' }));
+  // corner fillet of this layer alone
+  add(sliderRow('Corner fillet', () => L.cornerFillet || 0, v => L.cornerFillet = v, { min: 0, max: Math.round(m * 0.1), step: 0.5, onInput: () => onLayerEdit(L),
+    tip: 'Rolling ball radius (doc px) that fillets this layer\'s own inner (concave) corners, no other shape needed' }));
+  add(sliderRow('Corner round', () => L.cornerRound || 0, v => L.cornerRound = v, { min: 0, max: Math.round(m * 0.1), step: 0.5, onInput: () => onLayerEdit(L),
+    tip: 'Rolling ball radius (doc px) that rounds this layer\'s own outer (convex) corners' }));
+  {
+    const n = (L.brush || []).length, on = toolMode && toolMode.kind === 'brush' && toolMode.id === L.id;
+    box.append(h('div', { class: 'rowbtns' },
+      h('button', { class: on ? 'on' : '', title: 'Paint where the corner fillet / round applies. No strokes = whole layer. Ctrl or Alt paints erase. B toggles', onclick: () => setTool(on ? null : 'brush', L) }, on ? 'Fillet brush: ON' : 'Fillet brush'),
+      n ? h('button', { title: 'Remove every brush stroke (fillet applies to the whole layer again)', onclick: () => { L.brush = []; buildProps(); onLayerEdit(L); commit(); } }, `Clear strokes (${n})`) : ''));
+    if (on) box.append(sliderRow('Brush size', () => brushR, v => brushR = v, { min: 2, max: Math.round(m * 0.25), step: 1, light: true, tip: 'Brush radius (doc px). [ and ] change it' }));
+  }
+  if (isRaster(L)) {
+    const on = toolMode && toolMode.kind === 'islands' && toolMode.id === L.id, off = (L.islandsOff || []).length, kp = (L.islandsKeep || []).length;
+    box.append(h('div', { class: 'rowbtns' },
+      h('button', { class: on ? 'on' : '', title: 'Click an island to select it (Ctrl adds), Delete removes, Shift + drag duplicates it as a new layer. I toggles', onclick: () => setTool(on ? null : 'islands', L) }, on ? 'Edit islands: ON' : 'Edit islands'),
+      off ? h('button', { title: 'Bring back every removed island', onclick: () => { L.islandsOff = []; onLayerEdit(L, true); buildProps(); commit(); } }, `Restore ${off} removed`) : ''));
+    if (kp) box.append(h('div', { class: 'note' }, `Keeps ${kp} island${kp > 1 ? 's' : ''} of its source image.`));
+  }
   if (L.type === 'text') buildTextProps(box, L, add);
   else if (L.type === 'image') {
     const a = assets.get(L.asset);
@@ -2515,6 +2707,26 @@ function buildDocPanel() {
   box.append(sliderRow('Iso offset', () => d.iso, v => d.iso = v, { min: -100, max: 100, step: 0.5, onInput: () => { requestRender(); scheduleVector(); }, tip: 'Global offset of the surface (negative = fatter)' }));
   box.append(colorRow('Shape color', () => d.fg, v => d.fg = v));
   box.append(colorRow('Background', () => d.bg, v => d.bg = v));
+  const mIn = h('input', { type: 'number', value: d.cropMargin ?? 16, min: 0, max: 2000, step: 1, title: 'Space kept around the shape (doc px). Outside rings are added on top' });
+  mIn.addEventListener('change', () => { d.cropMargin = Math.max(0, +mIn.value || 0); });
+  box.append(h('div', { class: 'row' }, h('button', { onclick: cropToShape, title: 'Resize the document to the bounding box of the shape (plus margin and outside rings). Layers and the reference move with it' }, 'Crop to shape'), h('label', {}, 'Margin'), mIn));
+}
+function cropToShape() {
+  const d = state.doc, q = Math.min(1, 2048 / Math.max(d.w, d.h));
+  const F = getField(q);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let j = 0; j < F.H; j++) for (let i = 0; i < F.W; i++) if (F.g[j * F.W + i] < 0) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
+  if (x1 < 0) { setStatus('Crop: nothing inside the document.'); return; }
+  const ex = state.export, dir = ex.ringDir || (ex.ringStep < 0 ? 'in' : 'out');
+  const rings = (ex.rings | 0) > 0 && dir !== 'in' ? (ex.rings | 0) * Math.abs(ex.ringStep || 0) + (ex.ringStroke || 1) : 0;
+  const m = (d.cropMargin ?? 16) + rings;
+  const X0 = Math.floor(x0 / F.q - m), Y0 = Math.floor(y0 / F.q - m), X1 = Math.ceil((x1 + 1) / F.q + m), Y1 = Math.ceil((y1 + 1) / F.q + m);
+  const W = clamp(X1 - X0, 16, 8192), H = clamp(Y1 - Y0, 16, 8192);
+  for (const L of state.layers) { L.x = +(L.x - X0).toFixed(2); L.y = +(L.y - Y0).toFixed(2); }
+  state.ref.x -= X0; state.ref.y -= Y0;
+  const ow = d.w, oh = d.h; d.w = W; d.h = H;
+  buildDocPanel(); buildRefPanel(); layersChanged(); fitView(); commit();
+  setStatus(`Cropped ${ow} x ${oh} to ${W} x ${H}.`); toast(`Document cropped to ${W} x ${H}`);
 }
 function buildFilletPanel() {
   const box = $('filletCtl'), d = state.doc; box.innerHTML = '';
@@ -2583,6 +2795,23 @@ viewportEl.addEventListener('pointerdown', (e) => {
   const p = evtDoc(e);
   if (e.button === 1 || e.button === 2 || (e.button === 0 && spaceDown)) { dragging = { kind: 'pan', sx: p.sx, sy: p.sy, ox: view.ox, oy: view.oy }; e.preventDefault(); return; }
   if (e.button !== 0) return;
+  const TL = toolLayer();
+  if (TL && toolMode.kind === 'brush') {
+    const erase = e.ctrlKey || e.metaKey || e.altKey;
+    brushDab(TL, p.x, p.y, erase); dragging = { kind: 'brush', L: TL, erase }; setInteracting(true); requestRender(); return;
+  }
+  if (TL && toolMode.kind === 'islands') {
+    const l = islandUnder(TL, p.x, p.y);
+    if (!l) { if (!(e.ctrlKey || e.metaKey)) toolMode.sel.clear(); requestRender(); return; }
+    if (e.ctrlKey || e.metaKey) { toolMode.sel.has(l) ? toolMode.sel.delete(l) : toolMode.sel.add(l); requestRender(); return; }
+    if (!toolMode.sel.has(l)) { toolMode.sel.clear(); toolMode.sel.add(l); }
+    if (e.shiftKey) {   // Shift + drag: duplicate the selected islands as a new layer and drag it
+      const c = duplicateSelectedIslands(0, 0);
+      if (c) { dragging = { kind: 'move', items: snapItems([c]), x0: p.x, y0: p.y }; setStatus('Duplicated the selected islands as a new layer.'); }
+      return;
+    }
+    requestRender(); return;
+  }
   const mod = e.shiftKey || e.ctrlKey || e.metaKey;
   const sel = selectedLayers();
   if (sel.length > 1 && !mod) {
@@ -2622,6 +2851,18 @@ viewportEl.addEventListener('pointerdown', (e) => {
 viewportEl.addEventListener('pointermove', (e) => {
   const p = evtDoc(e);
   if (dragging && dragging.kind !== 'pan' && dragging.kind !== 'box' && dragging.kind !== 'ref') setInteracting(true);
+  if (toolMode && toolLayer()) {
+    if (toolMode.kind === 'brush') {
+      toolMode.cursor = [p.x, p.y]; toolMode.erase = e.ctrlKey || e.metaKey || e.altKey;
+      if (dragging && dragging.kind === 'brush') brushDab(dragging.L, p.x, p.y, dragging.erase);
+      if (!dragging || dragging.kind === 'brush') { viewportEl.style.cursor = 'none'; requestRender(); return; }
+    } else if (!dragging) {
+      const l = islandUnder(toolLayer(), p.x, p.y);
+      if (l !== toolMode.hover) { toolMode.hover = l; requestRender(); }
+      viewportEl.style.cursor = l ? (e.shiftKey && toolMode.sel.has(l) ? 'copy' : 'pointer') : 'default';
+      return;
+    }
+  }
   if (!dragging) {
     const sel = selectedLayers(); let cur = 'default';
     const mod = e.shiftKey || e.ctrlKey || e.metaKey;
@@ -2686,6 +2927,7 @@ const endDrag = () => {
   const D = dragging; dragging = null;
   if (!D || D.kind === 'pan') return;
   if (D.kind === 'box') { finishBox(D); requestRender(); return; }
+  if (D.kind === 'brush') { setInteracting(false); buildProps(); onLayerEdit(D.L); }
   commit(); scheduleVector();
 };
 viewportEl.addEventListener('pointerup', endDrag);
@@ -2710,14 +2952,19 @@ window.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
   if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveProject(); return; }
-  if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); duplicate(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); if (toolMode && toolMode.kind === 'islands' && toolMode.sel.size) duplicateSelectedIslands(); else duplicate(); return; }
   if ((e.ctrlKey || e.metaKey) && k === 'a') { e.preventDefault(); selectMany(state.layers.filter(l => l.visible).map(l => l.id)); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'Delete' || e.key === 'Backspace') { if (selectedLayers().length) { removeLayer(); e.preventDefault(); } return; }
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (toolMode && toolMode.kind === 'islands') { removeSelectedIslands(); e.preventDefault(); return; }
+    if (selectedLayers().length) { removeLayer(); e.preventDefault(); } return;
+  }
+  if (toolMode && toolMode.kind === 'brush' && (e.key === '[' || e.key === ']')) { brushR = clamp(Math.round(brushR * (e.key === ']' ? 1.2 : 1 / 1.2)), 2, 2000); buildProps(); requestRender(); return; }
+  if (k === 'i' || k === 'b') { const S = selectedLayer(); if (S && (k === 'b' || isRaster(S))) { const kind = k === 'i' ? 'islands' : 'brush'; setTool(toolMode && toolMode.kind === kind ? null : kind, S); } return; }
   if (k === 'f') { fitView(); return; }
   if (k === '1' || k === '2' || k === '3') { state.preview.mode = +k - 1; previewModeRow.sync(); requestRender(); return; }
   if (k === 'v') { state.preview.vector = !state.preview.vector; buildPreviewPanel(); scheduleVector(); return; }
-  if (k === 'escape') { select(null); return; }
+  if (k === 'escape') { if (toolMode) setTool(null); else select(null); return; }
   const sel = selectedLayers();
   if (sel.length && e.key.startsWith('Arrow')) {
     const st = e.shiftKey ? 10 : 1;
@@ -2805,6 +3052,26 @@ window.addEventListener('drop', async (e) => {
   if (proj) { try { await loadProjectText(await proj.text()); } catch (err) { setStatus(err.message); } return; }
   if (refDrop.contains(e.target)) { const f = files.find(f => f.type.startsWith('image/')); if (f) setReferenceFile(f); return; }
   addImageFiles(files);
+});
+
+// Paste: images and SVG files become image layers, SVG markup too, plain text becomes a text layer.
+window.addEventListener('paste', async (e) => {
+  if (typingTarget(e)) return;
+  const cd = e.clipboardData; if (!cd) return;
+  const files = [...cd.files].filter(f => f.type.startsWith('image/') || isSvgFile(f));
+  if (files.length) { e.preventDefault(); await addImageFiles(files); setStatus(`Pasted ${files.length} image${files.length > 1 ? 's' : ''}.`); return; }
+  const text = cd.getData('text/plain') || '';
+  if (/<svg[\s>]/i.test(text)) {
+    e.preventDefault();
+    try { const key = await loadAssetFromDataURL(svgDataURL(prepareSvgText(text.slice(text.search(/<svg[\s>]/i)))), 'pasted.svg'); await addImageAsset(key); setStatus('Pasted SVG.'); }
+    catch (err) { setStatus('Paste: ' + err.message); }
+    return;
+  }
+  if (text.trim()) {
+    e.preventDefault(); addTextLayer();
+    const L = selectedLayer(); if (L && L.type === 'text') { L.text = text.trim().slice(0, 400); processImage(L); buildProps(); layersChanged(); commit(); }
+    setStatus('Pasted text as a text layer.');
+  }
 });
 
 /* ============================================================================

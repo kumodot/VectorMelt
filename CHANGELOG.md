@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 (2026-12-10)
+- **Paste** (Ctrl+V): images, SVG markup or plain text (becomes a text layer).
+- **Crop to shape** (Document panel): the document shrinks to the shape's bounding box plus *Margin* (and outside rings); layers and the reference move with it.
+- **Corner fillet / Corner round** per layer: rolling ball fillet of the layer's own inner / outer corners, no second shape needed.
+- **Fillet brush** (B): paint where the corner fillet applies (Ctrl or Alt erases, [ ] size). No strokes = whole layer. Strokes follow the layer when moved, scaled or rotated.
+- **Edit islands** (I) on image, SVG and text layers: click an island to select it (Ctrl + click adds / removes), Delete removes it, Shift + drag duplicates the selected islands as a new layer (Ctrl+D duplicates in place). *Restore N removed* brings them back. Edits are stored as positions on the source image, so they survive Resolution changes.
+
 ## 0.6.6 (2026-11-09)
 - **Profile only touches the junction**: the rolling ball used to also fill a layer's own notches when they sat near the junction (the inner V of an arrow got bulged). Now each filled pixel is kept only when its ball touches both the layer and what is below it. Small gaps closed in on all sides by both parts are still filled.
 - **Self affect** per layer (under *Profile*): brings the old behaviour back for that layer.
