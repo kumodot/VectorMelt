@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%2228.15%2041.17%20454.67%20454.67%22%3E%3Cpath%20fill%3D%22%234fb3ff%22%20d%3D%22M427.13%20132.12C415.79%20132.83%20405.92%20139.41%20399.65%20148.63C396.61%20153.11%20394.87%20158.63%20393.73%20163.88C392.35%20170.24%20392.16%20177.2%20394.43%20183.38C398.6%20194.74%20411.54%20200.89%20422.63%20203.23C426.04%20203.95%20429.65%20204.23%20433.13%20203.87C453.16%20201.78%20467.72%20184.61%20465.82%20164.38C465.43%20160.18%20464.21%20156.04%20462.38%20152.25C460.37%20148.09%20457.52%20144.4%20454.13%20141.28C450.75%20138.18%20446.68%20135.76%20442.38%20134.2C437.45%20132.42%20432.34%20131.79%20427.13%20132.12ZM314.13%20164.12C293.9%20165.38%20275.87%20176.65%20265.06%20193.63C260.16%20201.32%20255.78%20209.33%20251.07%20217.13C248.66%20221.11%20244.93%20225.07%20240.13%20225.75C235.54%20226.4%20230.93%20224.47%20226.84%20222.63C218.35%20218.79%20210.45%20213.61%20202.38%20208.99C186.79%20200.09%20169.52%20195.57%20151.63%20195.01C143.34%20194.75%20134.95%20195.79%20126.88%20197.58C80.32%20207.9%2046.52%20249.34%2045.04%20296.88C44.41%20317.15%2049.93%20336.87%2060.13%20354.3C62.62%20358.56%2065.61%20362.46%2068.63%20366.36C74.22%20373.6%2081.38%20380.15%2088.88%20385.37C103.94%20395.85%20121.27%20402.77%20139.63%20404.49C172.76%20407.6%20203.31%20395.73%20226.38%20372.05C231.52%20366.76%20236.15%20360.66%20239.88%20354.3C244.39%20346.59%20248.18%20338.48%20250.66%20329.88C252.94%20321.98%20254.36%20313.87%20256.22%20305.88C257.5%20300.4%20258.74%20294.7%20261.25%20289.63C262.33%20287.45%20263.79%20284.71%20265.92%20283.38C266.96%20282.72%20267.94%20282.04%20269.13%20281.65C274.09%20279.99%20279.92%20281.26%20284.88%20282.41C292.93%20284.29%20300.98%20285.94%20309.13%20287.37C313.07%20288.06%20317.14%20288.04%20321.13%20287.91C340.55%20287.31%20359.17%20276.25%20369.77%20260.13C377.94%20247.69%20380.74%20233.1%20380.18%20218.38C379.89%20211.01%20379.17%20203.31%20375.79%20196.63C372.19%20189.52%20366.22%20184.49%20360.11%20179.63C347.08%20169.26%20330.88%20163.07%20314.13%20164.12Z%22/%3E%3C/svg%3E">
-<title>VectorMelt v0.7.0</title>
+<title>VectorMelt v0.8.0</title>
 <!--
   VectorMelt (formerly Vector SDF)
   Blend black and white images and primitive shapes as signed distance fields
@@ -12,6 +12,12 @@
   export the result as clean SVG paths.
 
   CHANGELOG
+  0.8.0  Paint layer (vector brush, P): strokes become shape and melt live with everything below.
+         Shift paints fillet (Paint fillet / Paint round radii, only where painted, on the whole
+         stack below), Alt carves holes, Ctrl + click draws straight lines from the last point.
+         Mirror H / V (Shift+H / Shift+V) for the selection, around the group centre. Merge
+         visible (Shift+M) bakes every visible layer into one SVG layer. Fix: a tool left on
+         (islands / fillet brush / paint) hid the handles of a newly added layer.
   0.7.0  Paste (Ctrl+V) images, SVG markup or text. Crop to shape (Document). Corner fillet / Corner
          round per layer (rolling ball on the layer alone) plus Fillet brush to paint where it
          applies. Edit islands on image / SVG / text layers: click to select (Ctrl adds), Delete
@@ -117,7 +123,7 @@ section{padding:8px 10px;border-bottom:1px solid var(--line)}
 section.grow{flex:1;min-height:150px;display:flex;flex-direction:column}
 h3{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--dim);font-weight:600;display:flex;justify-content:space-between;align-items:center}
 h3 small{text-transform:none;letter-spacing:0;font-weight:400}
-.addgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.addgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .addgrid button{padding:5px 2px}
 .shapegrid{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;margin-bottom:4px}
 .shapegrid button{padding:4px 0;display:flex;align-items:center;justify-content:center}
@@ -216,6 +222,7 @@ kbd{background:#2a2d33;border:1px solid #3a3e45;border-radius:3px;padding:0 4px;
         <button data-add="image" title="Black and white image or SVG (or drop files on the canvas)">Image</button>
         <button data-add="svg" title="SVG file, kept as a vector and rasterized at the layer Resolution">SVG</button>
  <button data-add="text" title="Text layer (local or Google fonts)">Text</button>
+        <button data-add="paint" title="Vector brush layer (P): paint shapes that melt with everything, Shift fillets, Alt carves">Paint</button>
         <button data-add="reference" title="Background reference image (never part of the shape)">Ref</button>
       </div>
     </section>
@@ -227,6 +234,11 @@ kbd{background:#2a2d33;border:1px solid #3a3e45;border-radius:3px;padding:0 4px;
         <button id="bDown" title="Move down">Down</button>
         <button id="bDup" title="Ctrl+D">Dup</button>
         <button id="bDel" title="Delete">Del</button>
+      </div>
+      <div class="rowbtns">
+        <button id="bMirH" title="Mirror the selected layers left / right (around the group centre when several are selected). Shift+H">Mirror H</button>
+        <button id="bMirV" title="Mirror the selected layers up / down. Shift+V">Mirror V</button>
+        <button id="bMerge" title="Bake every visible layer into one SVG layer (keeps the melted result, the old layers are removed; Ctrl+Z undoes). Shift+M">Merge visible</button>
       </div>
     </section>
     <section id="refPanel">
@@ -284,7 +296,7 @@ kbd{background:#2a2d33;border:1px solid #3a3e45;border-radius:3px;padding:0 4px;
 
 <script>
 'use strict';
-const APP_VERSION = '0.7.0';
+const APP_VERSION = '0.8.0';
 const APP_NAME = 'VectorMelt';
 const LEGACY_APP_NAMES = ['VectorSDF'];
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
@@ -307,7 +319,7 @@ const imgCache = new Map(); // layer id -> {key, W, H, sc, data, tex}
 let idCounter = 1;
 const uid = () => 'L' + (Date.now().toString(36)) + (idCounter++);
 
-const TYPE_LABEL = { image: 'Image', text: 'Text', circle: 'Circle', ellipse: 'Ellipse', box: 'Box', capsule: 'Capsule', star: 'Star', ring: 'Ring', triangle: 'Triangle', cross: 'Cross', arrow: 'Arrow' };
+const TYPE_LABEL = { image: 'Image', text: 'Text', paint: 'Paint', circle: 'Circle', ellipse: 'Ellipse', box: 'Box', capsule: 'Capsule', star: 'Star', ring: 'Ring', triangle: 'Triangle', cross: 'Cross', arrow: 'Arrow' };
 const SHAPE_PARAMS = {
   circle:  [['r', 'Radius', 1, 1000, 1]],
   ellipse: [['rx', 'Radius X', 1, 1000, 1], ['ry', 'Radius Y', 1, 1000, 1]],
@@ -488,7 +500,7 @@ function shapeExpr(L, i, texIdx) {
     case 'triangle': return `sdTriangle(l, ${q}.xyz)`;
     case 'cross': return `sdCross(l, ${q}.xyz)`;
     case 'arrow': return L.astyle === 'line' ? `sdArrowLine(l, ${q})` : `sdArrow(l, ${q}, uP[${i}].w)`;
-    case 'image': case 'text': return `sampleSDF(uTex${texIdx}, ${q}.xy, l)`;
+    case 'image': case 'text': case 'paint': return `sampleSDF(uTex${texIdx}, ${q}.xy, l)`;
   }
   return '1e5';
 }
@@ -677,7 +689,7 @@ function layerUniforms(L) {
     case 'triangle': Q = [L.w / 2, L.h / 2, L.round, 0]; break;
     case 'cross': Q = [L.size / 2, L.t / 2, L.round, 0]; break;
     case 'arrow': Q = L.astyle === 'line' ? [L.len / 2, L.t / 2, L.head, L.angle * Math.PI / 180] : [L.len / 2, L.sw / 2, L.hw / 2, L.hl]; break;
-    case 'image': case 'text': {
+    case 'image': case 'text': case 'paint': {
       const c = imgCache.get(L.id);
       if (c) { Q = [c.W, c.H, 0, 0]; scale = Math.max(1e-4, L.scale / c.sc); } else Q = [1, 1, 0, 0];
       break;
@@ -1073,8 +1085,97 @@ function textSource(L) {
   textCache.set(L.id, { key, src });
   return src;
 }
-function rasterSource(L) { return L.type === 'text' ? textSource(L) : assets.get(L.asset); }
-function isRaster(L) { return L.type === 'image' || L.type === 'text'; }
+function rasterSource(L) { return L.type === 'text' ? textSource(L) : L.type === 'paint' ? paintSource(L) : assets.get(L.asset); }
+function isRaster(L) { return L.type === 'image' || L.type === 'text' || L.type === 'paint'; }
+
+/* ---------------------------------------------------------------------------
+   Paint layers (vector brush). Strokes live in layer local units (follow move /
+   scale / rotate): { m: 'add' | 'carve' | 'fillet', r, p: [[x, y], ...] }.
+   GPU preview texture = add strokes only; the CPU pipeline does add, then carve
+   (smooth subtract from everything below), then the fillet mask (rolling ball on
+   the accumulated shape, only where painted).
+   ------------------------------------------------------------------------- */
+function strokeHash(L) {
+  const str = JSON.stringify(L.strokes || []);
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36) + ':' + str.length;
+}
+function drawStrokes(ctx, strokes, mode, extra = 0) {
+  ctx.strokeStyle = ctx.fillStyle = '#fff'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const st of strokes) {
+    if (st.m !== mode) continue;
+    const r = st.r + extra;
+    if (st.p.length === 1) { ctx.beginPath(); ctx.arc(st.p[0][0], st.p[0][1], r, 0, Math.PI * 2); ctx.fill(); continue; }
+    ctx.beginPath(); ctx.lineWidth = 2 * r;
+    st.p.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+  }
+}
+const paintSrcCache = new Map();
+function paintSource(L) {
+  const key = strokeHash(L) + '|' + L.res;
+  const c = paintSrcCache.get(L.id); if (c && c.key === key) return c.src;
+  let ex = 2, ey = 2;
+  for (const st of L.strokes || []) if (st.m === 'add') for (const [x, y] of st.p) { ex = Math.max(ex, Math.abs(x) + st.r + 2); ey = Math.max(ey, Math.abs(y) + st.r + 2); }
+  const k = (L.res || 2048) / (2 * Math.max(ex, ey));
+  const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(2 * ex * k)); cv.height = Math.max(1, Math.round(2 * ey * k));
+  const x = cv.getContext('2d'); x.setTransform(k, 0, 0, k, ex * k, ey * k); drawStrokes(x, L.strokes || [], 'add');
+  const src = { img: cv, w: 2 * ex, h: 2 * ey, hasAlpha: true, svg: true, name: 'paint' };
+  paintSrcCache.set(L.id, { key, src });
+  return src;
+}
+const paintCv = document.createElement('canvas'), paintCtx = paintCv.getContext('2d', { willReadFrequently: true });
+// strokes of one mode rasterized on the field grid (grid px per doc px = q); returns coverage 0..1 or null
+function paintCoverage(L, W, H, q, mode, extra = 0, blurPx = 0) {
+  if (!(L.strokes || []).some(st => st.m === mode)) return null;
+  paintCv.width = W; paintCv.height = H;
+  const th = (L.rot || 0) * Math.PI / 180, c = Math.cos(th), sn = Math.sin(th), k = L.scale * q;
+  paintCtx.setTransform(1, 0, 0, 1, 0, 0); paintCtx.clearRect(0, 0, W, H);
+  paintCtx.filter = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
+  paintCtx.setTransform(c * k, sn * k, -sn * k, c * k, L.x * q, L.y * q);
+  drawStrokes(paintCtx, L.strokes, mode, extra);
+  paintCtx.filter = 'none';
+  const px = paintCtx.getImageData(0, 0, W, H).data, out = new Float32Array(W * H);
+  for (let i = 0; i < out.length; i++) out[i] = px[i * 4 + 3] / 255;
+  return out;
+}
+// signed distance (grid px) from a coverage map: EDT on both sides + sub-pixel edge from the anti-aliasing
+function coverageSDF(cov, W, H) {
+  const N = W * H, fo = new Float64Array(N), fi = new Float64Array(N);
+  for (let i = 0; i < N; i++) { const inside = cov[i] >= 0.5; fo[i] = inside ? 0 : INF; fi[i] = inside ? INF : 0; }
+  edt2d(fo, W, H); edt2d(fi, W, H);
+  const d = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    d[i] = fo[i] > 0 ? Math.min(Math.sqrt(fo[i]), 1e4) - 0.5 : -(Math.min(Math.sqrt(fi[i]), 1e4) - 0.5);
+    const v = cov[i]; if (v > 0.02 && v < 0.98 && Math.abs(d[i]) <= 1.5) d[i] = 0.5 - v;
+  }
+  return d;
+}
+function gridDims(q) {
+  const d = state.doc, lim = Math.min(MAX_TEX, 8192);
+  q = Math.min(q, lim / d.w, lim / d.h);
+  return { W: Math.max(2, Math.round(d.w * q)), H: Math.max(2, Math.round(d.h * q)), q };
+}
+// closing by rf then opening by rr (grid px) of a field
+function roundField(g, W, H, rf, rr) {
+  const N = W * H;
+  let D = redistance(g, W, H);
+  if (rf > 0) { D = redistance(D.map(v => v - rf), W, H); for (let i = 0; i < N; i++) D[i] += rf; }
+  if (rr > 0) { D = redistance(D.map(v => v + rr), W, H); for (let i = 0; i < N; i++) D[i] -= rr; }
+  return D;
+}
+function addPaintLayer() {
+  const [x, y] = viewCenterDoc(), d = state.doc, m = Math.min(d.w, d.h);
+  const L = {
+    id: uid(), type: 'paint', name: nextName('paint'), visible: true, op: 'union', k: Math.round(m * 0.03), style: 'round', profile: 0, contact: 0,
+    grow: 0, x: Math.round(x), y: Math.round(y), scale: 1, rot: 0, strokes: [],
+    pFillet: Math.round(m * 0.03), pRound: Math.round(m * 0.015),
+    res: 2048, mode: 'sdf', invert: false, autoThr: false, thr: 0.5, smooth: 1, blur: 6, level: 0.5,
+  };
+  addLayer(L);
+  setTool('paint', L);
+  return L;
+}
 function addTextLayer() {
   const [x, y] = viewCenterDoc(), d = state.doc, m = Math.min(d.w, d.h);
   const L = {
@@ -1145,8 +1246,8 @@ function buildTextProps(box, L, add) {
 const scratch = document.createElement('canvas');
 const sctx = scratch.getContext('2d', { willReadFrequently: true });
 
-function imageKey(L) { return [L.type === 'text' ? textKey(L) : L.asset, L.res, L.mode, L.invert, L.autoThr, L.thr, L.smooth, L.blur, L.level,
-  JSON.stringify(L.islandsOff || []), JSON.stringify(L.islandsKeep || [])].join('|'); }
+function imageKey(L) { return [L.type === 'text' ? textKey(L) : L.type === 'paint' ? 'paint:' + strokeHash(L) : L.asset, L.res, L.mode, L.invert, L.autoThr, L.thr, L.smooth, L.blur, L.level,
+  JSON.stringify(L.islandsOff || []), JSON.stringify(L.islandsKeep || []), L.flipX ? 'fx' : '', L.flipY ? 'fy' : ''].join('|'); }
 
 // Islands = 8-connected blobs of the thresholded raster. Labels are 1..n, 0 = background.
 function labelIslands(ink, W, H, thr) {
@@ -1191,7 +1292,10 @@ function processImage(L) {
   scratch.width = w; scratch.height = h;
   sctx.clearRect(0, 0, w, h);
   sctx.imageSmoothingQuality = 'high';
+  sctx.save();
+  if (L.flipX || L.flipY) { sctx.translate(L.flipX ? w : 0, L.flipY ? h : 0); sctx.scale(L.flipX ? -1 : 1, L.flipY ? -1 : 1); }
   sctx.drawImage(a.img, 0, 0, w, h);
+  sctx.restore();
   const px = sctx.getImageData(0, 0, w, h).data;
   const ink = new Float32Array(W * H);
   const inner = new Float32Array(w * h);
@@ -1482,7 +1586,7 @@ function layerDist(L, X, Y) {
       const ay = Math.abs(y), hx = Q[0] - Q[2] * Math.cos(Q[3]), hy = Q[2] * Math.sin(Q[3]);
       d = Math.min(segDistJS(x, ay, -Q[0], 0, Q[0], 0), segDistJS(x, ay, Q[0], 0, hx, hy)) - Q[1];
     } else d = sdArrowJS(x, y, Q, u.P[3]); break;
-    case 'image': case 'text': {
+    case 'image': case 'text': case 'paint': {
       const cch = imgCache.get(L.id); if (!cch) return 1e9;
       const W = cch.W, H = cch.H;
       const ux = x + W / 2, uy = y + H / 2;
@@ -1512,7 +1616,7 @@ function layerHalfExtents(L) {
     case 'arrow': return L.astyle === 'line'
       ? [(L.len + L.t) / 2 * s, (Math.max(0, L.head * Math.sin(L.angle * Math.PI / 180)) + L.t / 2) * s]
       : [L.len / 2 * s, Math.max(L.hw, L.sw) / 2 * s];
-    case 'image': case 'text': { const a = rasterSource(L); return a ? [a.w * s / 2, a.h * s / 2] : [10, 10]; }
+    case 'image': case 'text': case 'paint': { const a = rasterSource(L); return a ? [a.w * s / 2, a.h * s / 2] : [10, 10]; }
   }
   return [10, 10];
 }
@@ -1637,7 +1741,7 @@ function drawOverlay() {
   }
   drawToolOverlay();
   // gizmo
-  const sel = toolMode ? [] : selectedLayers();
+  const sel = toolLayer() ? [] : selectedLayers();
   if (sel.length > 1) {
     ov.lineWidth = 1 * dpr;
     for (const S of sel) {
@@ -1967,15 +2071,13 @@ function setInteracting(v) {
 window.addEventListener('pointerup', () => setInteracting(false), true);
 window.addEventListener('pointercancel', () => setInteracting(false), true);
 window.addEventListener('blur', () => setInteracting(false));
-function cpuActive() { if (fastNow()) return false; return shapeProcActive() || visibleLayers().some(v => exactLayer(v.L) || cornerActive(v.L)); }
+function cpuActive() { if (fastNow()) return false; return shapeProcActive() || visibleLayers().some(v => exactLayer(v.L) || cornerActive(v.L) || v.L.type === 'paint'); }
 // Corner fillet of a single layer (no other shape needed): rolling ball closing (inner fillet) and
 // opening (outer round) of the layer's own field. With Fillet brush strokes it only applies where painted.
 function cornerActive(L) { return (L.cornerFillet || 0) > 0 || (L.cornerRound || 0) > 0; }
 function cornerShape(g, W, H, L, q) {
-  const rf = (L.cornerFillet || 0) * q, rr = (L.cornerRound || 0) * q, N = W * H;
-  let D = redistance(g, W, H);
-  if (rf > 0) { D = redistance(D.map(v => v - rf), W, H); for (let i = 0; i < N; i++) D[i] += rf; }
-  if (rr > 0) { D = redistance(D.map(v => v + rr), W, H); for (let i = 0; i < N; i++) D[i] -= rr; }
+  const N = W * H;
+  let D = roundField(g, W, H, (L.cornerFillet || 0) * q, (L.cornerRound || 0) * q);
   const st = L.brush || [];
   if (!st.length) return D;
   // brush mask: soft discs (layer local units, follow the layer transform)
@@ -2117,9 +2219,9 @@ function findCircles(E, S, W, H, r, union, q, out) {
 // below it depend on. Editing or moving a layer only recomputes from that layer up.
 let stepCache = new Map();
 function layerKey(L) {
-  const { name, visible, _otsu, ...rest } = L;
+  const { name, visible, _otsu, strokes, ...rest } = L;
   const c = imgCache.get(L.id);
-  return JSON.stringify(rest) + (c ? '#' + c.serial : '');
+  return JSON.stringify(rest) + (strokes ? '#s' + strokeHash(L) : '') + (c && L.type !== 'paint' ? '#' + c.serial : '');
 }
 function cpuField(q, wantCircles) {
   const vis = visibleLayers(), circles = [];
@@ -2132,10 +2234,17 @@ function cpuField(q, wantCircles) {
       A = hit.A; W = hit.W; H = hit.H; qq = hit.q; circles.push(...hit.circles); next.set(key, hit);
       continue;
     }
+    const mine = [];
+    if (v.L.type === 'paint') {
+      const gd = gridDims(q); W = gd.W; H = gd.H; qq = gd.q;
+      A = paintStep(A, v.L, W, H, qq, mine);
+      circles.push(...mine);
+      next.set(key, { A, W, H, q: qq, circles: mine });
+      continue;
+    }
     const F = renderLayerField(v, q);
     W = F.W; H = F.H; qq = F.q;
     const G = cornerActive(v.L) ? cornerShape(F.g, W, H, v.L, qq) : F.g;
-    const mine = [];
     if (!A) { A = new Float32Array(W * H); if (v.L.op === 'union') A.set(G); else A.fill(1e5); }
     else A = combineLayer(A, G, W, H, v.L, (v.L.k || 0) * qq, qq, mine);
     circles.push(...mine);
@@ -2148,6 +2257,34 @@ function cpuField(q, wantCircles) {
   const iso = state.doc.iso * qq;
   if (iso) for (let i = 0; i < A.length; i++) A[i] -= iso;
   return { g: A, W, H, q: qq, circles };
+}
+function paintStep(A, L, W, H, q, circles) {
+  const N = W * H, k = (L.k || 0) * q;
+  // 1. add strokes melt with everything below
+  const cov = paintCoverage(L, W, H, q, 'add');
+  if (cov) {
+    let G = coverageSDF(cov, W, H);
+    if (L.grow) for (let i = 0; i < N; i++) G[i] -= L.grow * q;
+    if (cornerActive(L)) G = cornerShape(G, W, H, L, q);
+    if (!A) A = G; else A = combineLayer(A, G, W, H, Object.assign({}, L, { op: 'union' }), k, q, circles);
+  }
+  if (!A) { A = new Float32Array(N); A.fill(1e5); }
+  // 2. carve strokes: smooth subtract from everything below
+  const cc = paintCoverage(L, W, H, q, 'carve');
+  if (cc) A = combineLayer(A, coverageSDF(cc, W, H), W, H, Object.assign({}, L, { op: 'subtract' }), k, q, circles);
+  // 3. fillet strokes: rolling ball fillet / round of the accumulated shape, only where painted
+  const rf = (L.pFillet || 0) * q, rr = (L.pRound || 0) * q;
+  if (rf > 0 || rr > 0) {
+    const M = paintCoverage(L, W, H, q, 'fillet', 0, 0);
+    if (M) {
+      const B = paintCoverage(L, W, H, q, 'fillet', 0, Math.max(1, 0.25 * Math.max(rf, rr)));   // soft edge so the change fades in
+      const X = roundField(A, W, H, rf, rr);
+      const out = new Float32Array(N);
+      for (let i = 0; i < N; i++) { const m = Math.max(M[i], B[i]); out[i] = A[i] * (1 - m) + X[i] * m; }
+      A = out;
+    }
+  }
+  return A;
 }
 function getField(q, wantCircles) { return cpuActive() ? cpuField(q, wantCircles) : renderField(q); }
 
@@ -2473,12 +2610,20 @@ let toolMode = null, brushR = 30, islandOvKey = '', islandOvCanvas = null;
 function setTool(kind, L) {
   toolMode = kind && L ? { kind, id: L.id, sel: new Set(), hover: 0 } : null;
   if (toolMode && kind === 'islands') processImage(L);
+  if (toolMode && kind === 'paint') { setStatus('Paint: drag adds, Shift + drag paints fillet, Alt + drag carves, Ctrl + click draws a straight line from the last point, [ ] size, Esc exits.'); buildProps(); requestRender(); return; }
   setStatus(!toolMode ? 'Back to the transform tools.' : kind === 'islands'
     ? 'Edit islands: click an island (Ctrl + click adds / removes), Delete removes, Shift + drag duplicates as a new layer, Esc exits.'
     : 'Fillet brush: paint where the corner fillet applies, Ctrl or Alt erases, [ ] size, Esc exits.');
   buildProps(); requestRender();
 }
-function toolLayer() { return toolMode ? state.layers.find(l => l.id === toolMode.id) || null : null; }
+// A tool only lives on the selected layer: selecting or adding another layer (drop, paste, duplicate...)
+// ends it, so the new layer gets its normal handles.
+function toolLayer() {
+  if (!toolMode) return null;
+  const L = state.selected === toolMode.id ? state.layers.find(l => l.id === toolMode.id) : null;
+  if (!L) toolMode = null;
+  return L || null;
+}
 function docToLocal(L, X, Y) {
   const th = (L.rot || 0) * Math.PI / 180, c = Math.cos(th), s = Math.sin(th), dx = X - L.x, dy = Y - L.y;
   return [(c * dx + s * dy) / L.scale, (-s * dx + c * dy) / L.scale];
@@ -2509,8 +2654,36 @@ function duplicateSelectedIslands(dx = 20, dy = 20) {
   processImage(c); layersChanged();
   return c;
 }
+const PAINT_COL = { add: 'rgba(255,255,255,0.35)', carve: 'rgba(255,90,90,0.45)', fillet: 'rgba(255,80,200,0.25)' };
+function paintModeOf(e) { return e.altKey ? 'carve' : e.shiftKey ? 'fillet' : 'add'; }
+function drawPaintOverlay(L) {
+  const th = (L.rot || 0) * Math.PI / 180, c = Math.cos(th), sn = Math.sin(th), k = L.scale * view.s;
+  ov.save();
+  ov.setTransform(c * k, sn * k, -sn * k, c * k, view.ox + L.x * view.s, view.oy + L.y * view.s);
+  // fillet strokes are invisible in the shape itself: show them; the stroke being drawn shows in its mode colour
+  const cur = dragging && dragging.kind === 'paint' ? dragging.st : null;
+  const list = (L.strokes || []).filter(st => st.m === 'fillet' || st === cur);
+  for (const st of list) {
+    ov.strokeStyle = ov.fillStyle = PAINT_COL[st.m]; ov.lineCap = 'round'; ov.lineJoin = 'round';
+    if (st.p.length === 1) { ov.beginPath(); ov.arc(st.p[0][0], st.p[0][1], st.r, 0, Math.PI * 2); ov.fill(); continue; }
+    ov.beginPath(); ov.lineWidth = 2 * st.r; st.p.forEach(([x, y], i) => i ? ov.lineTo(x, y) : ov.moveTo(x, y)); ov.stroke();
+  }
+  ov.restore();
+  if (toolMode.cursor) {
+    const [sx, sy] = docToScreen(toolMode.cursor[0], toolMode.cursor[1]), m = toolMode.pmode || 'add';
+    ov.save(); ov.lineWidth = 1.5 * dpr; ov.strokeStyle = m === 'carve' ? '#ff6b6b' : m === 'fillet' ? '#ff7ad9' : '#ffffff';
+    ov.beginPath(); ov.arc(sx, sy, brushR * view.s, 0, Math.PI * 2); ov.stroke();
+    if (toolMode.ctrl && toolMode.last) {   // straight line preview
+      const [lx, ly] = docToScreen(toolMode.last[0], toolMode.last[1]);
+      ov.setLineDash([5 * dpr, 4 * dpr]); ov.beginPath(); ov.moveTo(lx, ly); ov.lineTo(sx, sy); ov.stroke();
+    }
+    ov.restore();
+  }
+}
+function localToDoc(L, x, y) { const th = (L.rot || 0) * Math.PI / 180, c = Math.cos(th), sn = Math.sin(th); return [L.x + (c * x - sn * y) * L.scale, L.y + (sn * x + c * y) * L.scale]; }
 function drawToolOverlay() {
   const L = toolLayer(); if (!L) return;
+  if (toolMode.kind === 'paint') { drawPaintOverlay(L); return; }
   if (toolMode.kind === 'islands') {
     const c = imgCache.get(L.id); if (!c || !c.labels) return;
     const key = c.serial + '|' + [...toolMode.sel].join(',') + '|' + toolMode.hover;
@@ -2558,6 +2731,65 @@ function brushDab(L, X, Y, erase) {
   if (last && Math.hypot(last[0] - lx, last[1] - ly) < lr * 0.35 && Math.abs(last[2] - lr) < 1e-6) return false;   // spacing
   L.brush.push([+lx.toFixed(2), +ly.toFixed(2), +lr.toFixed(2)]);
   return true;
+}
+// Mirror: positions are reflected around the pivot (group centre, or the layer itself). Symmetric
+// shapes only need a new rotation; images / text flip their raster, paint layers flip their strokes.
+// Local data (fillet brush, strokes) is remapped with  p' = R(-rot') M R(rot) p.
+const normDeg = (a) => { a = ((a + 180) % 360 + 360) % 360 - 180; return +a.toFixed(2); };
+function mirrorLayer(L, axis, cx, cy) {
+  const th = (L.rot || 0) * Math.PI / 180;
+  if (axis === 'x') L.x = +(2 * cx - L.x).toFixed(2); else L.y = +(2 * cy - L.y).toFixed(2);
+  let rot2;
+  if (L.type === 'arrow') rot2 = axis === 'x' ? 180 - L.rot : -L.rot;       // symmetric about its own x axis
+  else rot2 = axis === 'x' ? -L.rot : (isRaster(L) ? -L.rot : 180 - L.rot); // symmetric about its own y axis (rasters flip instead)
+  rot2 = normDeg(rot2 || 0);
+  const t2 = rot2 * Math.PI / 180, mx = axis === 'x' ? -1 : 1, my = axis === 'y' ? -1 : 1;
+  const map = ([x, y]) => {
+    const dx = (Math.cos(th) * x - Math.sin(th) * y) * mx, dy = (Math.sin(th) * x + Math.cos(th) * y) * my;
+    return [+(Math.cos(t2) * dx + Math.sin(t2) * dy).toFixed(2), +(-Math.sin(t2) * dx + Math.cos(t2) * dy).toFixed(2)];
+  };
+  if (L.brush) L.brush = L.brush.map(([x, y, r]) => [...map([x, y]), r]);
+  if (L.strokes) L.strokes = L.strokes.map(st => ({ ...st, p: st.p.map(map) }));
+  if (L.type === 'image' || L.type === 'text') {
+    // raster flip in local space: with rot' = -rot the local mirror is the same axis as the doc mirror
+    if (axis === 'x') L.flipX = !L.flipX; else L.flipY = !L.flipY;
+    const fu = axis === 'x', flipSeed = ([u, v]) => fu ? [+(1 - u).toFixed(6), v] : [u, +(1 - v).toFixed(6)];
+    if (L.islandsOff) L.islandsOff = L.islandsOff.map(flipSeed);
+    if (L.islandsKeep) L.islandsKeep = L.islandsKeep.map(flipSeed);
+  }
+  L.rot = rot2;
+}
+function mirrorSelected(axis) {
+  const sel = selectedLayers(); if (!sel.length) { setStatus('Select one or more layers to mirror.'); return; }
+  const b = groupBox(sel);
+  for (const L of sel) mirrorLayer(L, axis, sel.length > 1 ? b.cx : L.x, sel.length > 1 ? b.cy : L.y);
+  for (const L of sel) if (isRaster(L)) processImage(L);
+  layersChanged(); buildProps(); commit();
+  setStatus(`Mirrored ${sel.length} layer${sel.length > 1 ? 's' : ''} ${axis === 'x' ? 'left / right' : 'up / down'}.`);
+}
+// Merge visible: the melted result of every visible layer becomes one SVG layer (exact vector at the
+// Curves Resolution). Doc Iso offset and the global Exact fillets are baked in, so they are reset to 0.
+async function mergeVisible() {
+  const vis = state.layers.filter(l => l.visible);
+  if (vis.length < 2) { setStatus('Merge visible needs at least two visible layers.'); return; }
+  await runBusy('bMerge', `Merging ${vis.length} layers...`, async () => {
+    const d = state.doc, r = computeVector(Math.max(2, state.export.quality));
+    if (!r.fillD) throw new Error('Nothing to merge (empty shape)');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${d.w}" height="${d.h}" viewBox="0 0 ${d.w} ${d.h}"><path fill="#fff" fill-rule="evenodd" d="${r.fillD}"/></svg>`;
+    const key = await loadAssetFromDataURL(svgDataURL(prepareSvgText(svg)), 'merged.svg');
+    const a = assets.get(key), top = Math.max(...vis.map(l => state.layers.indexOf(l)));
+    const L = {
+      id: uid(), type: 'image', name: 'Merged', visible: true, op: 'union', k: 0, style: 'round', profile: 0, contact: 0, grow: 0,
+      x: d.w / 2, y: d.h / 2, scale: +(d.w / a.w).toFixed(6), rot: 0,
+      asset: key, res: 4096, mode: 'sdf', invert: false, autoThr: false, thr: 0.5, smooth: 0.5, blur: 8, level: 0.5,
+    };
+    state.layers.splice(top + 1, 0, L);
+    state.layers = state.layers.filter(l => !vis.includes(l));
+    d.iso = 0; d.fillet = 0; d.roundR = 0;
+    multiSel.clear(); multiSel.add(L.id); state.selected = L.id; toolMode = null;
+    processImage(L); buildDocPanel(); if (typeof buildFilletPanel === 'function') buildFilletPanel(); layersChanged(); commit();
+    return `Merged ${vis.length} layers into "Merged"`;
+  });
 }
 function select(id, mode = 'replace') {
   if (toolMode && id !== toolMode.id) toolMode = null;
@@ -2612,20 +2844,34 @@ function buildProps() {
   add(sliderRow('Corner round', () => L.cornerRound || 0, v => L.cornerRound = v, { min: 0, max: Math.round(m * 0.1), step: 0.5, onInput: () => onLayerEdit(L),
     tip: 'Rolling ball radius (doc px) that rounds this layer\'s own outer (convex) corners' }));
   {
-    const n = (L.brush || []).length, on = toolMode && toolMode.kind === 'brush' && toolMode.id === L.id;
+    const n = (L.brush || []).length, on = toolLayer() && toolMode.kind === 'brush' && toolMode.id === L.id;
     box.append(h('div', { class: 'rowbtns' },
       h('button', { class: on ? 'on' : '', title: 'Paint where the corner fillet / round applies. No strokes = whole layer. Ctrl or Alt paints erase. B toggles', onclick: () => setTool(on ? null : 'brush', L) }, on ? 'Fillet brush: ON' : 'Fillet brush'),
       n ? h('button', { title: 'Remove every brush stroke (fillet applies to the whole layer again)', onclick: () => { L.brush = []; buildProps(); onLayerEdit(L); commit(); } }, `Clear strokes (${n})`) : ''));
     if (on) box.append(sliderRow('Brush size', () => brushR, v => brushR = v, { min: 2, max: Math.round(m * 0.25), step: 1, light: true, tip: 'Brush radius (doc px). [ and ] change it' }));
   }
-  if (isRaster(L)) {
-    const on = toolMode && toolMode.kind === 'islands' && toolMode.id === L.id, off = (L.islandsOff || []).length, kp = (L.islandsKeep || []).length;
+  if (L.type === 'image' || L.type === 'text') {
+    const on = toolLayer() && toolMode.kind === 'islands' && toolMode.id === L.id, off = (L.islandsOff || []).length, kp = (L.islandsKeep || []).length;
     box.append(h('div', { class: 'rowbtns' },
       h('button', { class: on ? 'on' : '', title: 'Click an island to select it (Ctrl adds), Delete removes, Shift + drag duplicates it as a new layer. I toggles', onclick: () => setTool(on ? null : 'islands', L) }, on ? 'Edit islands: ON' : 'Edit islands'),
       off ? h('button', { title: 'Bring back every removed island', onclick: () => { L.islandsOff = []; onLayerEdit(L, true); buildProps(); commit(); } }, `Restore ${off} removed`) : ''));
     if (kp) box.append(h('div', { class: 'note' }, `Keeps ${kp} island${kp > 1 ? 's' : ''} of its source image.`));
   }
-  if (L.type === 'text') buildTextProps(box, L, add);
+  if (L.type === 'paint') {
+    const on = toolLayer() && toolMode.kind === 'paint' && toolMode.id === L.id, sts = L.strokes || [];
+    const cnt = (m) => sts.filter(st => st.m === m).length;
+    box.append(h('div', { class: 'rowbtns' },
+      h('button', { class: on ? 'on' : '', title: 'P toggles. Drag adds, Shift + drag fillets, Alt + drag carves, Ctrl + click = straight line', onclick: () => setTool(on ? null : 'paint', L) }, on ? 'Paint: ON' : 'Paint'),
+      sts.length ? h('button', { title: 'Remove every stroke of this layer', onclick: () => { L.strokes = []; onLayerEdit(L, true); buildProps(); commit(); } }, 'Clear strokes') : ''));
+    box.append(h('div', { class: 'note' }, `${cnt('add')} add, ${cnt('carve')} carve, ${cnt('fillet')} fillet strokes. Carve and fillet act on everything below this layer.`));
+    box.append(sliderRow('Brush size', () => brushR, v => brushR = v, { min: 1, max: Math.round(m * 0.2), step: 0.5, light: true, tip: 'Brush radius (doc px). [ and ] change it' }));
+    add(sliderRow('Paint fillet', () => L.pFillet || 0, v => L.pFillet = v, { min: 0, max: Math.round(m * 0.1), step: 0.5, onInput: () => onLayerEdit(L),
+      tip: 'Shift strokes: rolling ball radius (doc px) that fills inner corners of everything below, only where painted' }));
+    add(sliderRow('Paint round', () => L.pRound || 0, v => L.pRound = v, { min: 0, max: Math.round(m * 0.1), step: 0.5, onInput: () => onLayerEdit(L),
+      tip: 'Shift strokes: rolling ball radius (doc px) that rounds outer corners (tips) where painted. Parts thinner than the ball vanish there' }));
+    box.append(selectRow('Preview res', [[1024, '1024'], [2048, '2048'], [4096, '4096']], () => L.res, v => L.res = +v, () => onLayerEdit(L, true)));
+  }
+  else if (L.type === 'text') buildTextProps(box, L, add);
   else if (L.type === 'image') {
     const a = assets.get(L.asset);
     box.append(h('div', { class: 'note' }, a ? (a.svg ? `${a.name}  (SVG vector, rasterized at Resolution)` : `${a.name}  ${a.w}x${a.h}${a.hasAlpha ? '  (alpha)' : ''}`) : 'Missing image'));
@@ -2796,6 +3042,18 @@ viewportEl.addEventListener('pointerdown', (e) => {
   if (e.button === 1 || e.button === 2 || (e.button === 0 && spaceDown)) { dragging = { kind: 'pan', sx: p.sx, sy: p.sy, ox: view.ox, oy: view.oy }; e.preventDefault(); return; }
   if (e.button !== 0) return;
   const TL = toolLayer();
+  if (TL && toolMode.kind === 'paint') {
+    const m = paintModeOf(e), [lx, ly] = docToLocal(TL, p.x, p.y), r = +(brushR / TL.scale).toFixed(2);
+    TL.strokes = TL.strokes || [];
+    if ((e.ctrlKey || e.metaKey) && toolMode.last) {   // straight segment from the last point
+      const [ax, ay] = docToLocal(TL, toolMode.last[0], toolMode.last[1]);
+      TL.strokes.push({ m, r, p: [[+ax.toFixed(2), +ay.toFixed(2)], [+lx.toFixed(2), +ly.toFixed(2)]] });
+      toolMode.last = [p.x, p.y]; onLayerEdit(TL, true); buildProps(); commit(); requestRender(); return;
+    }
+    const st = { m, r, p: [[+lx.toFixed(2), +ly.toFixed(2)]] };
+    TL.strokes.push(st); toolMode.last = [p.x, p.y];
+    dragging = { kind: 'paint', L: TL, st }; requestRender(); scheduleVector(); return;
+  }
   if (TL && toolMode.kind === 'brush') {
     const erase = e.ctrlKey || e.metaKey || e.altKey;
     brushDab(TL, p.x, p.y, erase); dragging = { kind: 'brush', L: TL, erase }; setInteracting(true); requestRender(); return;
@@ -2852,6 +3110,14 @@ viewportEl.addEventListener('pointermove', (e) => {
   const p = evtDoc(e);
   if (dragging && dragging.kind !== 'pan' && dragging.kind !== 'box' && dragging.kind !== 'ref') setInteracting(true);
   if (toolMode && toolLayer()) {
+    if (toolMode.kind === 'paint') {
+      toolMode.cursor = [p.x, p.y]; toolMode.pmode = dragging && dragging.kind === 'paint' ? dragging.st.m : paintModeOf(e); toolMode.ctrl = e.ctrlKey || e.metaKey;
+      if (dragging && dragging.kind === 'paint') {
+        const L = dragging.L, st = dragging.st, [lx, ly] = docToLocal(L, p.x, p.y), last = st.p[st.p.length - 1];
+        if (Math.hypot(lx - last[0], ly - last[1]) > Math.max(0.5, st.r * 0.2)) { st.p.push([+lx.toFixed(2), +ly.toFixed(2)]); toolMode.last = [p.x, p.y]; scheduleVector(); }
+      }
+      if (!dragging || dragging.kind === 'paint') { viewportEl.style.cursor = 'none'; requestRender(); return; }
+    }
     if (toolMode.kind === 'brush') {
       toolMode.cursor = [p.x, p.y]; toolMode.erase = e.ctrlKey || e.metaKey || e.altKey;
       if (dragging && dragging.kind === 'brush') brushDab(dragging.L, p.x, p.y, dragging.erase);
@@ -2928,6 +3194,7 @@ const endDrag = () => {
   if (!D || D.kind === 'pan') return;
   if (D.kind === 'box') { finishBox(D); requestRender(); return; }
   if (D.kind === 'brush') { setInteracting(false); buildProps(); onLayerEdit(D.L); }
+  if (D.kind === 'paint') { buildProps(); onLayerEdit(D.L, true); }
   commit(); scheduleVector();
 };
 viewportEl.addEventListener('pointerup', endDrag);
@@ -2944,23 +3211,29 @@ viewportEl.addEventListener('contextmenu', e => e.preventDefault());
 
 /* Keyboard */
 function typingTarget(e) { const t = e.target; return t && (t.tagName === 'INPUT' && t.type !== 'checkbox' && t.type !== 'range' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA'); }
+const paintModKeys = (e) => { if (toolLayer() && toolMode.kind === 'paint' && !(dragging && dragging.kind === 'paint')) { toolMode.pmode = paintModeOf(e); toolMode.ctrl = e.ctrlKey || e.metaKey; requestRender(); } };
+window.addEventListener('keyup', paintModKeys);
 window.addEventListener('keydown', (e) => {
   if (typingTarget(e)) return;
+  paintModKeys(e);
+  if (e.key === 'Alt' && toolLayer() && toolMode.kind === 'paint') e.preventDefault();   // keep Alt from opening the browser menu
   const L = selectedLayer();
   const k = e.key.toLowerCase();
   if (e.key === ' ') { spaceDown = true; viewportEl.style.cursor = 'grab'; e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
   if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveProject(); return; }
-  if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); if (toolMode && toolMode.kind === 'islands' && toolMode.sel.size) duplicateSelectedIslands(); else duplicate(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); if (toolLayer() && toolMode.kind === 'islands' && toolMode.sel.size) duplicateSelectedIslands(); else duplicate(); return; }
   if ((e.ctrlKey || e.metaKey) && k === 'a') { e.preventDefault(); selectMany(state.layers.filter(l => l.visible).map(l => l.id)); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.shiftKey && (k === 'h' || k === 'v' || k === 'm') && !toolMode) { e.preventDefault(); if (k === 'm') mergeVisible(); else mirrorSelected(k === 'h' ? 'x' : 'y'); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') {
-    if (toolMode && toolMode.kind === 'islands') { removeSelectedIslands(); e.preventDefault(); return; }
+    if (toolLayer() && toolMode.kind === 'islands') { removeSelectedIslands(); e.preventDefault(); return; }
     if (selectedLayers().length) { removeLayer(); e.preventDefault(); } return;
   }
-  if (toolMode && toolMode.kind === 'brush' && (e.key === '[' || e.key === ']')) { brushR = clamp(Math.round(brushR * (e.key === ']' ? 1.2 : 1 / 1.2)), 2, 2000); buildProps(); requestRender(); return; }
-  if (k === 'i' || k === 'b') { const S = selectedLayer(); if (S && (k === 'b' || isRaster(S))) { const kind = k === 'i' ? 'islands' : 'brush'; setTool(toolMode && toolMode.kind === kind ? null : kind, S); } return; }
+  if (toolMode && (toolMode.kind === 'brush' || toolMode.kind === 'paint') && (e.key === '[' || e.key === ']')) { brushR = clamp(Math.round(brushR * (e.key === ']' ? 1.2 : 1 / 1.2)), 2, 2000); buildProps(); requestRender(); return; }
+  if (k === 'p') { const S = selectedLayer(); if (S && S.type === 'paint') setTool(toolLayer() && toolMode.kind === 'paint' ? null : 'paint', S); else addPaintLayer(); return; }
+  if (k === 'i' || k === 'b') { const S = selectedLayer(); if (S && (k === 'b' || isRaster(S))) { const kind = k === 'i' ? 'islands' : 'brush'; setTool(toolLayer() && toolMode.kind === kind ? null : kind, S); } return; }
   if (k === 'f') { fitView(); return; }
   if (k === '1' || k === '2' || k === '3') { state.preview.mode = +k - 1; previewModeRow.sync(); requestRender(); return; }
   if (k === 'v') { state.preview.vector = !state.preview.vector; buildPreviewPanel(); scheduleVector(); return; }
@@ -3014,10 +3287,14 @@ $('bUp').onclick = () => moveLayer(1);
 $('bDown').onclick = () => moveLayer(-1);
 $('bDup').onclick = duplicate;
 $('bDel').onclick = removeLayer;
+$('bMirH').onclick = () => mirrorSelected('x');
+$('bMirV').onclick = () => mirrorSelected('y');
+$('bMerge').onclick = () => mergeVisible();
 document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
   const t = b.dataset.add;
   if (t === 'image' || t === 'svg') $('fileImg').click();
   else if (t === 'text') addTextLayer();
+  else if (t === 'paint') addPaintLayer();
   else if (t === 'reference') { $('refPanel').scrollIntoView({ block: 'nearest' }); $('fileRef').click(); }
   else addShape(t);
 });

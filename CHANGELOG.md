@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0 (2026-12-10)
+- **Paint layer** (vector brush, P or the *Paint* button): strokes become shape and melt live with everything below. Shift + drag paints fillet: *Paint fillet* fills inner corners and *Paint round* rounds tips of every layer below, only where painted. Alt + drag carves holes through everything below. Ctrl + click draws a straight line from the last point (works with Shift and Alt too). [ ] change the brush size. Strokes follow the layer when it is moved, scaled or rotated.
+- **Mirror H / Mirror V** (Shift+H / Shift+V): mirror the selected layers, around the group centre when several are selected. Images and text flip their raster, paint strokes and fillet brush strokes follow.
+- **Merge visible** (Shift+M): every visible layer is baked into one exact SVG layer; hidden layers stay. Doc Iso offset and the global Exact fillets are baked in and reset to 0.
+- Fix: a tool left on (Edit islands, Fillet brush, Paint) hid the handles of a newly added layer.
+
 ## 0.7.0 (2026-12-10)
 - **Paste** (Ctrl+V): images, SVG markup or plain text (becomes a text layer).
 - **Crop to shape** (Document panel): the document shrinks to the shape's bounding box plus *Margin* (and outside rings); layers and the reference move with it.
